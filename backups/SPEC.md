@@ -15,10 +15,11 @@ Este documento describe la arquitectura exacta, la configuración de Calibre, lo
 | `backups/calibre-config/device_drivers_KOBOTOUCH.py.json` | Exportación limpia del controlador nativo `KOBOTOUCH`. |
 | `backups/calibre-config/Kobo Utilities.json` | Exportación limpia de opciones de `Kobo Utilities` (incluye backup automático de `KoboReader.sqlite`). |
 | `backups/kobo/rotacion` | Configuración de **NickelMenu** para rotar pantalla (`D:\.adds\nm\rotacion`). |
+| `backups/kobo/kobo_ereader_conf_patch.ini` | Parche mínimo para `D:\.kobo\Kobo\Kobo eReader.conf` (`SideloadedMode=true`, manteniendo saltos UNIX LF). |
 
 > **Qué NO se sube nunca a GitHub (por seguridad/privacidad):**
 > - `dedrm.json` / `DeDRM.zip` / `Obok DeDRM.zip` (configuración/claves DRM locales).
-> - `KoboReader.sqlite` o backups de BD del lector (contienen `UserID`, `UserKey`, `RefreshToken`, `UserEmail`).
+> - `KoboReader.sqlite`, backups de BD del lector o `Kobo eReader.conf` completo (contienen `UserID`, `UserKey`, `RefreshToken`, `UserEmail` o datos de red/cuenta).
 > - Archivos `.epub` / `.kepub.epub` ni `metadata.db` (van únicamente en el backup privado de Google Drive).
 
 ---
@@ -44,7 +45,7 @@ Este documento describe la arquitectura exacta, la configuración de Calibre, lo
 | **SO** | Windows 11 Home (PowerShell 5.1) |
 | **Calibre** | 9.13+ (`C:\Program Files\Calibre2\`). **KEPUB nativo integrado en `KOBOTOUCH`** (Calibre 8+): **NO instalar `KoboTouchExtended`** (obsoleto). |
 | **Lector** | Kobo Clara Colour (montado en `D:\` al conectar por USB; `page_size=1024` nativo en `KoboReader.sqlite`) |
-| **Software en el Kobo** | **NickelMenu** (solo `rotacion` en `D:\.adds\nm\rotacion`) y **Kobalt** (`D:\.adds\kobalt`). Plugin **eBiblio eliminado** (`D:\.adds\ebiblio\` y `D:\.adds\nm\ebiblio`). |
+| **Software en el Kobo** | **NickelMenu** (solo `rotacion` en `D:\.adds\nm\rotacion`), **Kobalt** (`D:\.adds\kobalt`) y **`SideloadedMode=true`** en `[ApplicationPreferences]` de `D:\.kobo\Kobo\Kobo eReader.conf` (saltos LF; oculta Tienda/Descubrir, recomendaciones y fichas de la nube). Plugin **eBiblio eliminado** (`D:\.adds\ebiblio\` y `D:\.adds\nm\ebiblio`). |
 | **Google Drive** | **Google Drive para escritorio** (`winget install --id Google.GoogleDrive --exact`), montado como unidad virtual (`G:\Mi unidad`). **No** activar copia de seguridad automática de carpetas del PC ni añadir `KOBOeReader` en Drive. |
 
 > **¿Por qué Google Drive para escritorio + `robocopy /MIR` en vez de `rclone`?**
@@ -170,6 +171,6 @@ Si Calibre muestra `apsw.CorruptError: database disk image is malformed`:
 - [ ] `KoboUtilitiesPlugin` en `Manu` tiene `percentReadColumn='#porcentaje'`, `storeOnConnect=True` y `backupEachCOnnection=True` hacia `C:\Calibre\Kobo_DB_Backups`.
 - [ ] `manage_device_metadata='on_connect'` y `library_path='C:\Calibre\Manu'`.
 - [ ] Plugins activos: `DeDRM`, `Obok DeDRM`, `Kobo Utilities`. Sin `KoboTouchExtended` ni restos de `DeACSM`.
-- [ ] En el Kobo, `D:\.adds\ebiblio` y `D:\.adds\nm\ebiblio` no existen; `D:\.adds\nm\rotacion` y `D:\.adds\kobalt` siguen intactos; `PRAGMA integrity_check` de `D:\.kobo\KoboReader.sqlite` devuelve `ok` con `page_size=1024`.
+- [ ] En el Kobo, `D:\.adds\ebiblio` y `D:\.adds\nm\ebiblio` no existen; `D:\.adds\nm\rotacion` y `D:\.adds\kobalt` siguen intactos; `SideloadedMode=true` está activo en `D:\.kobo\Kobo\Kobo eReader.conf` (LF); `PRAGMA integrity_check` de `D:\.kobo\KoboReader.sqlite` devuelve `ok` con `page_size=1024`.
 - [ ] `C:\Calibre\backup_manu.ps1` sale con código `0` y actualiza `G:\Mi unidad\Backups\Calibre_Manu` y `G:\Mi unidad\Backups\catalogo_libros_manu.csv`.
 - [ ] Acceso directo en el Escritorio apunta a `C:\Calibre\Respaldar_Manu.bat`.
