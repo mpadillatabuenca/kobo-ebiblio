@@ -56,15 +56,16 @@ Este documento describe la arquitectura exacta, la configuración de Calibre, lo
 
 | Lookup name | Nombre visible | Tipo | Configuración `display` | Uso |
 |---|---|---|---|---|
-| `#origen` | `Origen` | `enumeration` (`is_multiple=False`) | `{"enum_values": ["Físico", "Rakuten", "Biblioteca", "Dominio público"], "enum_colors": [], "use_decorations": 0}` | Fuente única 1:1 para colecciones en el Kobo. |
+| `#origen` | `Origen` | `enumeration` (`is_multiple=False`) | `{"enum_values": ["Físico", "Rakuten", "Biblioteca", "Dominio público", "Otras tiendas"], "enum_colors": [], "use_decorations": 0}` | Fuente única 1:1 para colecciones en el Kobo. |
 | `#porcentaje` | `Leído (%)` | `int` (`is_multiple=False`) | `{"number_format": "{0}%"}` | Progreso de lectura (`0`–`100`). Sin columnas de ubicación ni última lectura para mantener el esquema limpio. |
 
-### Estado verificado de `C:\Calibre\Manu` (19 libros, todos `.epub`, 100% con `#origen` y `#porcentaje`)
+### Estado verificado de `C:\Calibre\Manu` (21 libros, todos `.epub`, 100% con `#origen` y `#porcentaje`)
 - **`Físico` (11):** *1984* (`100%`), *Rebelión en la granja* (`100%`), *Al sur de la frontera, al oeste del Sol* (`100%`), *Tokio blues* (`100%`), *La perla (ed. Edhasa)* (`100%`), *Muerte en las nubes* (`0%`), *La señora March* (`0%`), *Fuego en la garganta* (`0%`), *El portal de los dioses ferales (Carl el Mazmorrero 4)* (`100%`), *Los años de peregrinación del chico sin color* (`100%`), *Actos humanos* (`100%`).
 - **`Biblioteca` (4):** *Crimen y castigo* (`5%`), *La metamorfosis* (`100%`), *Crónica de una muerte anunciada* (`100%`), *Las uvas de la ira* (`0%`).
 - **`Dominio público` (1):** *De la Brevedad de la Vida* (`100%`).
-- **`Rakuten` (3):** *La muerte de Ivan Illich* (`100%`), *El ojo de la novia frenopática* (`100%`), *El conde de Montecristo* (`100%`).
-- **Pendientes de importar desde la tienda Kobo (GUI de Calibre / Obok):** *El Juicio Final de Carl (Carl 2)*, *El libro de cocina del anarquista de la mazmorra (Carl 3)* y *La mascarada del carnicero (Carl 5)*.
+- **`Rakuten` (5):** *La muerte de Ivan Illich* (`100%`), *El ojo de la novia frenopática* (`100%`), *El conde de Montecristo* (`100%`), *El juicio final de Carl* (`100%`), *El libro de cocina del anarquista de la mazmorra* (`100%`).
+- **`Otras tiendas` (0):** disponible para futuras compras fuera de Rakuten (p. ej. La Casa del Libro, Lektu, etc.).
+- **Pendiente de importar desde la tienda Kobo (GUI de Calibre / Obok):** *La mascarada del carnicero (Carl 5)*.
 
 ---
 

@@ -37,6 +37,8 @@ db = LibraryDatabase(MANU_LIB)
 api = db.new_api
 existing = api.field_metadata.custom_field_metadata()
 
+ORIGEN_VALUES = ['Físico', 'Rakuten', 'Biblioteca', 'Dominio público', 'Otras tiendas']
+
 if '#origen' not in existing:
     api.create_custom_column(
         label='origen',
@@ -44,12 +46,22 @@ if '#origen' not in existing:
         datatype='enumeration',
         is_multiple=False,
         display={
-            'enum_values': ['Físico', 'Rakuten', 'Biblioteca', 'Dominio público'],
+            'enum_values': ORIGEN_VALUES,
             'enum_colors': [],
             'use_decorations': 0,
         },
     )
     print('CREATED_COLUMN: #origen')
+else:
+    meta = existing['#origen']
+    disp = dict(meta['display'])
+    vals = list(disp.get('enum_values', []))
+    missing = [v for v in ORIGEN_VALUES if v not in vals]
+    if missing:
+        vals.extend(missing)
+        disp['enum_values'] = vals
+        api.set_custom_column_metadata(meta['colnum'], display=disp)
+        print(f'UPDATED_COLUMN: #origen (+{missing})')
 
 if '#porcentaje' not in existing:
     api.create_custom_column(
