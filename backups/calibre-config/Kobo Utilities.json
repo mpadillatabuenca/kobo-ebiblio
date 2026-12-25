@@ -1,0 +1,97 @@
+{
+  "BookmarkOptions": {
+    "backgroundJob": false,
+    "clearIfUnread": false,
+    "doNotStoreIfReopened": false,
+    "rating": true,
+    "readingStatus": true,
+    "readingTime": true,
+    "setDateToNow": true,
+    "storeBookmarks": true,
+    "storeIfMoreRecent": false
+  },
+  "Devices": {},
+  "MetadataOptions": {
+    "author": false,
+    "authourSort": false,
+    "description": false,
+    "descriptionTemplate": "",
+    "descriptionUseTemplate": false,
+    "isbn": false,
+    "language": false,
+    "published_date": false,
+    "publisher": false,
+    "rating": false,
+    "readingStatus": -1,
+    "reading_direction": "Default",
+    "resetPosition": false,
+    "resetReadingTime": false,
+    "series": false,
+    "setRreadingStatus": false,
+    "set_reading_direction": false,
+    "set_sync_date": false,
+    "subtitle": false,
+    "subtitleTemplate": "",
+    "sync_date_library_date": "timestamp",
+    "title": false,
+    "titleSort": false,
+    "update_KoboEpubs": false,
+    "usePlugboard": false
+  },
+  "ReadingOptions": {
+    "doNotUpdateIfSet": false,
+    "lockMargins": false,
+    "readingAlignment": "Off",
+    "readingFontFamily": "Georgia",
+    "readingFontSize": 22,
+    "readingLeftMargin": 3,
+    "readingLineHeight": 1.3,
+    "readingRightMargin": 3,
+    "updateConfigFile": false
+  },
+  "_version": 3,
+  "backupAnnotations": {
+    "dest_directory": ""
+  },
+  "backupOptionsStore": {
+    "backupCopiesToKeepSpin": 5,
+    "backupDestDirectory": "C:\\Calibre\\Kobo_DB_Backups",
+    "backupEachCOnnection": true,
+    "doDailyBackp": false
+  },
+  "cleanImagesDir": {
+    "delete_extra_covers": false
+  },
+  "commonOptionsStore": {
+    "buttonActionDevice": "",
+    "buttonActionLibrary": "",
+    "individualDeviceOptions": false
+  },
+  "coverUpload": {
+    "blackandwhite": false,
+    "dithered_covers": false,
+    "keep_cover_aspect": false,
+    "kepub_covers": false,
+    "letterbox": false,
+    "letterbox_color": "#000000",
+    "png_covers": false
+  },
+  "fixDuplicatesOptionsStore": {
+    "keepNewestShelf": true,
+    "purgeShelves": false
+  },
+  "getShelvesOptionStore": {
+    "allBooks": true,
+    "replaceShelves": true
+  },
+  "removeAnnotations": {
+    "removeAnnotAction": 0
+  },
+  "removeCovers": {
+    "kepub_covers": false,
+    "remove_fullsize_covers": false
+  },
+  "setRelatedBooksOptionsStore": {
+    "relatedBooksType": 0
+  }
+}

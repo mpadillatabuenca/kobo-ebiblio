@@ -4,6 +4,25 @@ Este documento describe la arquitectura exacta, la configuración de Calibre, lo
 
 ---
 
+## 0. Archivos versionados en `backups/`
+
+| Archivo | Propósito |
+|---|---|
+| `backups/SPEC.md` | Esta especificación reproducible completa. |
+| `backups/setup_calibre.py` | Script Python idempotente para `calibre-debug.exe` que crea las 3 bibliotecas, `#origen`, `#porcentaje`, `KOBOTOUCH`, `gui.json` y el perfil `KoboUtilitiesPlugin` (`storeOnConnect=True` + backup automático). |
+| `backups/backup_manu.ps1` | Script PowerShell (UTF-8 con BOM) de respaldo espejo `C:\Calibre\Manu` → Google Drive (`robocopy /MIR`) y exportación CSV. |
+| `backups/Respaldar_Manu.bat` | Lanzador de doble clic para `C:\Calibre\backup_manu.ps1` (enlazado desde el Escritorio). |
+| `backups/calibre-config/device_drivers_KOBOTOUCH.py.json` | Exportación limpia del controlador nativo `KOBOTOUCH`. |
+| `backups/calibre-config/Kobo Utilities.json` | Exportación limpia de opciones de `Kobo Utilities` (incluye backup automático de `KoboReader.sqlite`). |
+| `backups/kobo/rotacion` | Configuración de **NickelMenu** para rotar pantalla (`D:\.adds\nm\rotacion`). |
+
+> **Qué NO se sube nunca a GitHub (por seguridad/privacidad):**
+> - `dedrm.json` / `DeDRM.zip` / `Obok DeDRM.zip` (configuración/claves DRM locales).
+> - `KoboReader.sqlite` o backups de BD del lector (contienen `UserID`, `UserKey`, `RefreshToken`, `UserEmail`).
+> - Archivos `.epub` / `.kepub.epub` ni `metadata.db` (van únicamente en el backup privado de Google Drive).
+
+---
+
 ## 1. Objetivo y reglas de oro
 
 1. **Separación multiusuario estricta:** Cada persona tiene su propia biblioteca local de Calibre (con su propia base de datos `metadata.db` y columnas personalizadas):
@@ -12,9 +31,9 @@ Este documento describe la arquitectura exacta, la configuración de Calibre, lo
    - `C:\Calibre\Mar` — Biblioteca independiente (vacía inicialmente).
 2. **Bibliotecas activas estrictamente locales:** Nunca abrir una biblioteca de Calibre directamente desde una carpeta sincronizada en tiempo real por Google Drive. El respaldo se ejecuta solo cuando todos los procesos de Calibre están cerrados.
 3. **Formato maestro único en `Manu`:** Almacenar únicamente archivos `.epub` limpios en el PC (sin duplicar `.kepub` ni `.mobi`). La conversión `.epub` → `.kepub.epub` se realiza **al vuelo** al enviar al Kobo.
-4. **Mapeo 1:1 `#origen` → Colecciones Kobo:** Solo la columna personalizada `#origen` genera colecciones en el Kobo (sin mezclar `tags`).
-5. **Control total sobre libros comprados en Rakuten Kobo (`update_purchased_kepubs = false`):** Permite reemplazar los descargados de la tienda por la versión `.kepub.epub` sin DRM enviada desde Calibre para leer con **Kobalt** y mantener la colección `Rakuten` 1:1 sin duplicados.
-6. **Progreso de lectura portable entre Kobos:** Una única columna `#porcentaje` (`0`–`100`) vinculada a **Kobo Utilities** permite guardar y restaurar libros leídos/empezados si se cambia de lector.
+4. **Calibre = verdad absoluta en colecciones (unidireccional Calibre → Kobo):** Solo la columna `#origen` genera colecciones en el Kobo (`delete_empty_collections = true`). Si se cambia un libro de colección en el Kobo por error, al reconectar a Calibre se corrige automáticamente.
+5. **Kobo = verdad diaria en progreso de lectura (Kobo → Calibre automático):** La columna `#porcentaje` (`0`–`100`) se actualiza automáticamente al conectar el Kobo mediante **Kobo Utilities** (`storeOnConnect = true`). Al estrenar un Kobo nuevo, se restaura manualmente con *Store/Restore current bookmark → Restore*.
+6. **Control total sobre libros comprados en Rakuten Kobo (`update_purchased_kepubs = false`):** Permite reemplazar los descargados de la tienda por la versión `.kepub.epub` sin DRM enviada desde Calibre para leer con **Kobalt** y mantener la colección `Rakuten` 1:1 sin duplicados.
 
 ---
 
@@ -24,12 +43,12 @@ Este documento describe la arquitectura exacta, la configuración de Calibre, lo
 |---|---|
 | **SO** | Windows 11 Home (PowerShell 5.1) |
 | **Calibre** | 9.13+ (`C:\Program Files\Calibre2\`). **KEPUB nativo integrado en `KOBOTOUCH`** (Calibre 8+): **NO instalar `KoboTouchExtended`** (obsoleto). |
-| **Lector** | Kobo Clara Colour (montado en `D:\` al conectar por USB) |
+| **Lector** | Kobo Clara Colour (montado en `D:\` al conectar por USB; `page_size=1024` nativo en `KoboReader.sqlite`) |
 | **Software en el Kobo** | **NickelMenu** (solo `rotacion` en `D:\.adds\nm\rotacion`) y **Kobalt** (`D:\.adds\kobalt`). Plugin **eBiblio eliminado** (`D:\.adds\ebiblio\` y `D:\.adds\nm\ebiblio`). |
-| **Google Drive** | **Google Drive para escritorio** (`winget install --id Google.GoogleDrive --exact`), montado como unidad virtual (p. ej. `G:\Mi unidad`). **No** activar copia de seguridad automática de carpetas del PC ni añadir `KOBOeReader` en Drive. |
+| **Google Drive** | **Google Drive para escritorio** (`winget install --id Google.GoogleDrive --exact`), montado como unidad virtual (`G:\Mi unidad`). **No** activar copia de seguridad automática de carpetas del PC ni añadir `KOBOeReader` en Drive. |
 
 > **¿Por qué Google Drive para escritorio + `robocopy /MIR` en vez de `rclone`?**
-> El OAuth Client ID público compartido de `rclone` suele bloquear nuevas autorizaciones con `Error 403: rate_limit_exceeded`. Google Drive para escritorio evita tener que crear un proyecto/credenciales en Google Cloud y permite copias incrementales rápidas y seguras con `robocopy /MIR`.
+> El OAuth Client ID público compartido de `rclone` suele bloquear nuevas autorizaciones con `Error 403: rate_limit_exceeded`. Google Drive para escritorio evita tener que crear credenciales en Google Cloud y permite copias incrementales rápidas y seguras con `robocopy /MIR`.
 
 ---
 
@@ -38,15 +57,14 @@ Este documento describe la arquitectura exacta, la configuración de Calibre, lo
 | Lookup name | Nombre visible | Tipo | Configuración `display` | Uso |
 |---|---|---|---|---|
 | `#origen` | `Origen` | `enumeration` (`is_multiple=False`) | `{"enum_values": ["Físico", "Rakuten", "Biblioteca", "Dominio público"], "enum_colors": [], "use_decorations": 0}` | Fuente única 1:1 para colecciones en el Kobo. |
-| `#porcentaje` | `Leído (%)` | `int` (`is_multiple=False`) | `{"number_format": "{0}%"}` | Progreso de lectura (`0`–`100`). **No** se crean columnas de ubicación ni última lectura para mantener el esquema limpio. |
+| `#porcentaje` | `Leído (%)` | `int` (`is_multiple=False`) | `{"number_format": "{0}%"}` | Progreso de lectura (`0`–`100`). Sin columnas de ubicación ni última lectura para mantener el esquema limpio. |
 
-### Estado inicial de referencia de `C:\Calibre\Manu` (19 libros, todos `.epub`)
-- **`Físico` (10):** *1984*, *Rebelión en la granja*, *Al sur de la frontera, al oeste del Sol*, *Tokio blues*, *La perla (ed. Edhasa)*, *Muerte en las nubes*, *La señora March*, *Fuego en la garganta*, *El portal de los dioses ferales (Carl el Mazmorrero 4)*, *Los años de peregrinación del chico sin color*.
-- **`Biblioteca` (3):** *La metamorfosis*, *Crónica de una muerte anunciada*, *Las uvas de la ira*.
-- **`Dominio público` (1):** *De la Brevedad de la Vida*.
-- **`Rakuten` (3):** *La muerte de Ivan Illich*, *El ojo de la novia frenopática*, *El conde de Montecristo*.
-- **Sin `#origen` asignado aún (2):** *Crimen y castigo* (`5%`), *Actos humanos* (`100%`).
-- **Progreso `#porcentaje`:** 14 al `100%`, 1 al `5%` (*Crimen y castigo*), 4 al `0%` (*Fuego en la garganta*, *La señora March*, *Muerte en las nubes*, *Las uvas de la ira*).
+### Estado verificado de `C:\Calibre\Manu` (19 libros, todos `.epub`, 100% con `#origen` y `#porcentaje`)
+- **`Físico` (11):** *1984* (`100%`), *Rebelión en la granja* (`100%`), *Al sur de la frontera, al oeste del Sol* (`100%`), *Tokio blues* (`100%`), *La perla (ed. Edhasa)* (`100%`), *Muerte en las nubes* (`0%`), *La señora March* (`0%`), *Fuego en la garganta* (`0%`), *El portal de los dioses ferales (Carl el Mazmorrero 4)* (`100%`), *Los años de peregrinación del chico sin color* (`100%`), *Actos humanos* (`100%`).
+- **`Biblioteca` (4):** *Crimen y castigo* (`5%`), *La metamorfosis* (`100%`), *Crónica de una muerte anunciada* (`100%`), *Las uvas de la ira* (`0%`).
+- **`Dominio público` (1):** *De la Brevedad de la Vida* (`100%`).
+- **`Rakuten` (3):** *La muerte de Ivan Illich* (`100%`), *El ojo de la novia frenopática* (`100%`), *El conde de Montecristo* (`100%`).
+- **Pendientes de importar desde la tienda Kobo (GUI de Calibre / Obok):** *El Juicio Final de Carl (Carl 2)*, *El libro de cocina del anarquista de la mazmorra (Carl 3)* y *La mascarada del carnicero (Carl 5)*.
 
 ---
 
@@ -56,121 +74,30 @@ Este documento describe la arquitectura exacta, la configuración de Calibre, lo
 |---|---|---|
 | `DeDRM` | `10.0.9` | Activo (eliminación de DRM en importación desde PC). |
 | `Obok DeDRM` | `10.0.9` | Activo (importación Kobo → Calibre de libros comprados descargados en el Kobo). |
-| `Kobo Utilities` | `2.29.0` | Activo ([janlarres/kobo-utilities](https://github.com/janlarres/kobo-utilities/releases/latest)). Vinculado a `#porcentaje` para guardar/restaurar progreso y respaldar `KoboReader.sqlite`. |
-| `DeACSM` | — | **Eliminado** (restos inactivos de eBiblio/ACSM borrados de `%APPDATA%\calibre\plugins\`). |
+| `Kobo Utilities` | `2.29.0` | Activo ([janlarres/kobo-utilities](https://github.com/janlarres/kobo-utilities/releases/latest)). Configurado con `storeOnConnect=True` sobre `#porcentaje` y backup automático de `KoboReader.sqlite` en `C:\Calibre\Kobo_DB_Backups` (últimas 5 copias). |
+| `DeACSM` | — | **Eliminado** (restos inactivos borrados de `%APPDATA%\calibre\plugins\`). |
 | `KoboTouchExtended` | — | **NO instalar** (obsoleto en Calibre 8/9+). |
 
-### Instalación de `Kobo Utilities` por CLI
+### Instalación rápida de `Kobo Utilities` + setup completo
 ```powershell
+# 1. Instalar plugin Kobo Utilities
 $zip = "$env:TEMP\KoboUtilities-v2.29.0.zip"
 Invoke-WebRequest -Uri "https://github.com/janlarres/kobo-utilities/releases/download/v2.29.0/KoboUtilities-v2.29.0.zip" -OutFile $zip -Headers @{"User-Agent"="setup"}
 & "C:\Program Files\Calibre2\calibre-customize.exe" -a $zip
 Remove-Item $zip -Force
-```
 
-### Configuración manual única dentro de Calibre (`Kobo Utilities`)
-1. Abrir Calibre en `C:\Calibre\Manu`.
-2. **Kobo Utilities → Personalizar complemento**.
-3. En **Percent read column**, seleccionar `#porcentaje` (`Leído (%)`).
-4. *(Opcional)* Activar copia de seguridad automática de `KoboReader.sqlite` al conectar el dispositivo.
+# 2. Copiar configs portables (con Calibre cerrado)
+Copy-Item ".\calibre-config\device_drivers_KOBOTOUCH.py.json" "$env:APPDATA\calibre\" -Force
+New-Item -ItemType Directory -Path "$env:APPDATA\calibre\plugins" -Force | Out-Null
+Copy-Item ".\calibre-config\Kobo Utilities.json" "$env:APPDATA\calibre\plugins\" -Force
 
----
-
-## 5. Configuración exacta de Calibre (`%APPDATA%\calibre\`)
-
-### Parámetros clave
-- **`global.py.json`:**
-  - `library_path`: `"C:\\Calibre\\Manu"`
-  - `manage_device_metadata`: `"on_connect"` (*Gestión automática*)
-- **`device_drivers_KOBOTOUCH.py.json`:**
-  - `kepubify`: `true`
-  - `manage_collections`: `true`
-  - `use_collections_columns`: `true`
-  - `collections_columns`: `"#origen"`
-  - `create_collections`: `true`
-  - `delete_empty_collections`: `true`
-  - `update_device_metadata`: `true`
-  - `update_purchased_kepubs`: `false`
-- **`gui.json`:**
-  - `library_usage_stats`: `{"C:/Calibre/Manu": 10, "C:/Calibre/Mama": 2, "C:/Calibre/Mar": 1}`
-
-### Script Python reproducible (ejecutar con Calibre CERRADO)
-Guardar como UTF-8 y ejecutar con `"C:\Program Files\Calibre2\calibre-debug.exe" configurar_calibre.py`:
-
-```python
-# -*- coding: utf-8 -*-
-import os, json
-from calibre.utils.config import prefs
-from calibre.devices.kobo.driver import KOBOTOUCH
-
-# 1. Preferencias globales
-prefs['library_path'] = r'C:\Calibre\Manu'
-prefs['manage_device_metadata'] = 'on_connect'
-
-# 2. Controlador nativo KOBOTOUCH (KEPUB al vuelo + colecciones 1:1)
-c = KOBOTOUCH._config()
-c.set('kepubify', True)
-c.set('manage_collections', True)
-c.set('use_collections_columns', True)
-c.set('collections_columns', '#origen')
-c.set('create_collections', True)
-c.set('delete_empty_collections', True)
-c.set('update_device_metadata', True)
-c.set('update_purchased_kepubs', False)
-
-# 3. Registrar las 3 bibliotecas en gui.json
-gui_path = os.path.join(os.environ['APPDATA'], 'calibre', 'gui.json')
-with open(gui_path, 'r', encoding='utf-8') as f:
-    gui = json.load(f)
-
-stats = gui.get('library_usage_stats', {})
-stats = {k: v for k, v in stats.items() if k.replace('\\', '/').lower() != 'c:/libros'}
-stats['C:/Calibre/Manu'] = 10
-stats['C:/Calibre/Mama'] = 2
-stats['C:/Calibre/Mar'] = 1
-gui['library_usage_stats'] = stats
-
-with open(gui_path, 'w', encoding='utf-8') as f:
-    json.dump(gui, f, indent=2, ensure_ascii=False)
-```
-
-### Creación de columnas personalizadas por CLI (`calibre-debug.exe`, UTF-8)
-```python
-# -*- coding: utf-8 -*-
-from calibre.db.legacy import LibraryDatabase
-
-db = LibraryDatabase(r'C:\Calibre\Manu')
-api = db.new_api
-existing = api.field_metadata.custom_field_metadata()
-
-if '#origen' not in existing:
-    api.create_custom_column(
-        label='origen',
-        name='Origen',
-        datatype='enumeration',
-        is_multiple=False,
-        display={
-            'enum_values': ['Físico', 'Rakuten', 'Biblioteca', 'Dominio público'],
-            'enum_colors': [],
-            'use_decorations': 0,
-        },
-    )
-
-if '#porcentaje' not in existing:
-    api.create_custom_column(
-        label='porcentaje',
-        name='Leído (%)',
-        datatype='int',
-        is_multiple=False,
-        display={'number_format': '{0}%'},
-    )
-
-db.close()
+# 3. Ejecutar script idempotente de setup
+& "C:\Program Files\Calibre2\calibre-debug.exe" ".\setup_calibre.py"
 ```
 
 ---
 
-## 6. Workflows operativos
+## 5. Workflows operativos
 
 ### A. Libros externos (Físico / Biblioteca / Dominio público): Calibre → Kobo
 1. Seleccionar la biblioteca correcta (`Manu` para Manu; `Mama` o `Mar` para ellas).
@@ -186,71 +113,62 @@ db.close()
 5. En el Kobo, hacer **Quitar descarga** en el libro oficial de la tienda *(evita duplicados)*.
 6. En Calibre, pulsar **Enviar al dispositivo**: llega como `.kepub.epub` sin DRM, listo para **Kobalt** y dentro de la colección `Rakuten`.
 
-### C. Respaldo espejo a Google Drive (manual, tras cerrar Calibre)
-Archivos desplegados en `C:\Calibre\` (copiados en esta carpeta `backups/` del repositorio):
-- `backups/backup_manu.ps1` → `C:\Calibre\backup_manu.ps1`
-- `backups/Respaldar_Manu.bat` → `C:\Calibre\Respaldar_Manu.bat`
-- Acceso directo en el Escritorio: `Respaldar Calibre (Manu).lnk` (apunta a `C:\Calibre\Respaldar_Manu.bat`).
+### C. Progreso de lectura diario (automático)
+- Cada vez que conectes el Kobo con `C:\Calibre\Manu` abierto, **Kobo Utilities** guarda automáticamente:
+  1. Tu progreso de lectura real del Kobo en `#porcentaje` (`storeOnConnect = true`, sin preguntar).
+  2. Una copia de seguridad de `KoboReader.sqlite` en `C:\Calibre\Kobo_DB_Backups` (conservando las 5 más recientes).
 
-**¿Qué hace `backup_manu.ps1`?**
-1. Verifica que ningún proceso de Calibre (`calibre`, `calibre-parallel`, `calibre-server`, `ebook-viewer`, `ebook-edit`) está en ejecución. Si alguno está abierto, aborta con código `1`.
-2. Regenera `C:\Calibre\catalogo_libros_manu.csv`:
-   ```powershell
-   calibredb catalog "C:\Calibre\catalogo_libros_manu.csv" `
-     --with-library "C:\Calibre\Manu" `
-     --fields "title,authors,#origen,#porcentaje,series" `
-     --sort-by title
-   ```
-   *(En PowerShell 5.1 las comillas en `--fields "..."` son obligatorias para que `,` no se interprete como array ni `#` como comentario).*
-3. Autodetecta la unidad montada de Google Drive para escritorio buscando `Mi unidad` o `My Drive` en todas las letras de unidad.
-4. Ejecuta espejo unidireccional exclusivo de `C:\Calibre\Manu`:
-   ```powershell
-   robocopy "C:\Calibre\Manu" "<DriveRoot>\Backups\Calibre_Manu" /MIR /R:2 /W:2 /NP
-   ```
-   *(Códigos `0`–`7` = éxito; solo `>= 8` es error).*
-5. Copia `C:\Calibre\catalogo_libros_manu.csv` → `<DriveRoot>\Backups\catalogo_libros_manu.csv`.
+### D. Respaldo espejo a Google Drive (manual, tras cerrar Calibre)
+- `C:\Calibre\backup_manu.ps1` + `C:\Calibre\Respaldar_Manu.bat` + acceso directo en el Escritorio (`Respaldar Calibre (Manu).lnk`).
+- **No se ejecuta solo** (a propósito, para no copiar nunca `metadata.db` con Calibre abierto): al terminar en Calibre, ciérralo y haz doble clic en el acceso directo del Escritorio.
+- Regenera `C:\Calibre\catalogo_libros_manu.csv` (`--fields "title,authors,#origen,#porcentaje,series"` — comillas obligatorias en PowerShell 5.1) y ejecuta `robocopy "C:\Calibre\Manu" "G:\Mi unidad\Backups\Calibre_Manu" /MIR /R:2 /W:2 /NP` (códigos `0`–`7` = éxito; `>= 8` = error).
+- `backup_manu.ps1` debe guardarse siempre en **UTF-8 con BOM** para Windows PowerShell 5.1.
 
-**Nota de codificación:** `backup_manu.ps1` debe guardarse siempre en **UTF-8 con BOM** para que Windows PowerShell 5.1 muestre correctamente las tildes.
+### E. Regla crítica de expulsión segura del Kobo
+> **Usa siempre "Expulsar dispositivo" (en Calibre) o "Quitar hardware de forma segura" (en Windows) antes de desconectar el cable USB.**
+> Desenchufar el Kobo en caliente mientras Windows o Calibre escriben en FAT32 provoca truncado de páginas en `KoboReader.sqlite` (`apsw.CorruptError: database disk image is malformed`).
 
 ---
 
-## 7. Recuperación y mantenimiento
+## 6. Recuperación y mantenimiento
 
 ### A. Estrenar un Kobo nuevo (sin perder libros leídos)
 1. Conectar el Kobo nuevo a Calibre (`C:\Calibre\Manu`) y enviar los libros (se crean `.kepub.epub` y colecciones `#origen` 1:1).
-2. Expulsar el Kobo para que importe los libros nuevos.
+2. Expulsar de forma segura el Kobo para que importe los libros nuevos.
 3. Volver a conectar el Kobo a Calibre.
 4. Ejecutar **Kobo Utilities → Store/Restore current bookmark → Restore** (con *Percent read* marcado) para aplicar todos los valores de `#porcentaje`.
 
 ### B. Restaurar `C:\Calibre\Manu` desde Google Drive
 1. Asegurarse de que Calibre está cerrado.
 2. Copiar `G:\Mi unidad\Backups\Calibre_Manu` → `C:\Calibre\Manu`.
-3. Abrir Calibre y verificar integridad de la biblioteca (*Biblioteca → Mantenimiento de la biblioteca → Comprobar biblioteca*).
+3. Abrir Calibre y comprobar integridad (*Biblioteca → Mantenimiento de la biblioteca → Comprobar biblioteca*).
 
 ### C. Reparar `D:\.kobo\KoboReader.sqlite` corrupto sin cerrar sesión
 Si Calibre muestra `apsw.CorruptError: database disk image is malformed`:
-1. **Siempre** hacer copia de seguridad previa de `D:\.kobo\KoboReader.sqlite` (p. ej. `C:\Calibre\KoboReader_corrupt_backup_YYYYMMDD.sqlite`).
+1. Hacer copia de seguridad previa de `D:\.kobo\KoboReader.sqlite` (p. ej. `C:\Calibre\KoboReader_corrupt_backup_YYYYMMDD.sqlite`), o usar la última copia sana de `C:\Calibre\Kobo_DB_Backups`.
 2. Ejecutar `sqlite3 <backup> .dump > dump.sql`.
 3. Parchear duplicados en `Event` (`INSERT INTO Event VALUES(` → `INSERT OR IGNORE INTO Event VALUES(`).
-4. Reconstruir una BD nueva: `sqlite3 rebuilt.sqlite < dump.sql`.
-5. Si la fila de `user` tenía columnas de overflow dañadas (p. ej. `AuthToken`, `SyncContinuationToken`), leer las columnas intactas (especialmente `UserID`, `UserKey`, `UserDisplayName`, `UserEmail`, `___DeviceID`, `RefreshToken`, `AuthType`, etc.) directamente del backup corrupto e insertarlas en `rebuilt.sqlite` con `Storefront='ES'` y `AnnotationsMigrated='true'`, dejando las dañadas en `NULL` para que el Kobo las refresque sin pedir inicio de sesión.
-6. Corregir cualquier byte no UTF-8 residual en `content.___SyncTime` (si existiera).
-7. Validar **obligatoriamente** antes de sobrescribir `D:\.kobo\KoboReader.sqlite`:
+4. **Anteponer `PRAGMA page_size = 1024; PRAGMA journal_mode = DELETE;`** al inicio de `dump.sql` (tamaño de página nativo de Kobo).
+5. Reconstruir una BD nueva: `sqlite3 rebuilt.sqlite < dump.sql`.
+6. Si la fila de `user` tenía columnas de overflow dañadas (`AuthToken`, `SyncContinuationToken`, etc.), copiar las columnas intactas (`UserID`, `UserKey`, `UserDisplayName`, `UserEmail`, `___DeviceID`, `RefreshToken`, `AuthType`, etc.) desde el backup con `Storefront='ES'` y `AnnotationsMigrated='true'`, dejando las dañadas en `NULL` para que el Kobo las refresque sin pedir inicio de sesión.
+7. Corregir cualquier byte no UTF-8 residual en `content.___SyncTime` (si existiera).
+8. Validar **obligatoriamente** antes de sobrescribir `D:\.kobo\KoboReader.sqlite`:
    - `PRAGMA integrity_check;` devuelve `[('ok',)]`.
-   - Abrir con el propio `apsw` de `calibre-debug.exe` y consultar `content`, `Shelf`, `ShelfContent`, `user`, `Event`, `content_keys` sin errores.
-8. Reemplazar `D:\.kobo\KoboReader.sqlite` y volver a ejecutar `PRAGMA integrity_check;` directamente en `D:\`.
+   - `PRAGMA page_size;` = `1024` y `page_count * page_size == file_size`.
+   - Abrir con `apsw` de `calibre-debug.exe` y consultar `content`, `Shelf`, `ShelfContent`, `user`, `Event`, `content_keys` sin errores.
+9. Reemplazar `D:\.kobo\KoboReader.sqlite`, re-verificar integridad directamente en `D:\` y **expulsar siempre de forma segura**.
 
 ---
 
-## 8. Checklist rápido de verificación para agentes
+## 7. Checklist rápido de verificación para agentes
 
-- [ ] Calibre cerrado antes de tocar `metadata.db`, `%APPDATA%\calibre\` o ejecutar el backup.
+- [ ] Calibre cerrado antes de tocar `metadata.db`, `%APPDATA%\calibre\`, `D:\.kobo\KoboReader.sqlite` o ejecutar el backup.
 - [ ] Existen las 3 bibliotecas: `C:\Calibre\Manu`, `C:\Calibre\Mama`, `C:\Calibre\Mar` (cada una con su `metadata.db`).
-- [ ] En `C:\Calibre\Manu`, todos los libros están exclusivamente en formato `.epub`.
-- [ ] Existen `#origen` (`enumeration`) y `#porcentaje` (`int`, `{0}%`) en `C:\Calibre\Manu`.
+- [ ] En `C:\Calibre\Manu`, todos los libros están exclusivamente en formato `.epub` y tienen `#origen` y `#porcentaje` rellenos.
 - [ ] `KOBOTOUCH` tiene `kepubify=True`, `collections_columns='#origen'`, `create_collections=True`, `delete_empty_collections=True`, `manage_collections=True`, `update_purchased_kepubs=False`.
+- [ ] `KoboUtilitiesPlugin` en `Manu` tiene `percentReadColumn='#porcentaje'`, `storeOnConnect=True` y `backupEachCOnnection=True` hacia `C:\Calibre\Kobo_DB_Backups`.
 - [ ] `manage_device_metadata='on_connect'` y `library_path='C:\Calibre\Manu'`.
 - [ ] Plugins activos: `DeDRM`, `Obok DeDRM`, `Kobo Utilities`. Sin `KoboTouchExtended` ni restos de `DeACSM`.
-- [ ] En el Kobo, `D:\.adds\ebiblio` y `D:\.adds\nm\ebiblio` no existen; `D:\.adds\nm\rotacion` y `D:\.adds\kobalt` siguen intactos.
-- [ ] `C:\Calibre\backup_manu.ps1` sale con código `0` y actualiza `G:\Mi unidad\Backups\Calibre_Manu` y `G:\Mi unidad\Backups\catalogo_libros_manu.csv` (con `#origen` y `#porcentaje`).
+- [ ] En el Kobo, `D:\.adds\ebiblio` y `D:\.adds\nm\ebiblio` no existen; `D:\.adds\nm\rotacion` y `D:\.adds\kobalt` siguen intactos; `PRAGMA integrity_check` de `D:\.kobo\KoboReader.sqlite` devuelve `ok` con `page_size=1024`.
+- [ ] `C:\Calibre\backup_manu.ps1` sale con código `0` y actualiza `G:\Mi unidad\Backups\Calibre_Manu` y `G:\Mi unidad\Backups\catalogo_libros_manu.csv`.
 - [ ] Acceso directo en el Escritorio apunta a `C:\Calibre\Respaldar_Manu.bat`.
